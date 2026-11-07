@@ -31,6 +31,7 @@ export interface UiState {
   /** Wall-clock blink so a half-point chick stays readable while the game is paused. */
   blinkOn: boolean;
   showInfo: boolean;
+  pausedByInfo: boolean;
 }
 
 const INK = '#1b2b22';
@@ -102,7 +103,10 @@ export function render(ctx: CanvasRenderingContext2D, session: Session, ui: UiSt
   drawLcd(ctx, session, ui);
   const closed = closedLane(session);
   for (const lane of LANES) drawChute(ctx, lane, lane === closed);
-  for (const lane of LANES) drawChicken(ctx, lane, session, lane === closed);
+  for (const lane of LANES) {
+    if (lane === 'ul') continue;
+    drawChicken(ctx, lane, session, lane === closed);
+  }
   drawHouse(ctx, session);
   for (const egg of session.eggs) {
     if (egg.state === 'moving') drawMovingEgg(ctx, egg);

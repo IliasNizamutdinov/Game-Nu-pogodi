@@ -1,6 +1,6 @@
 import { INPUT } from '../game/config';
 import { CONTROLS, LOGICAL_H, LOGICAL_W, isLaneControl, type ControlId } from '../game/geometry';
-import type { LaneId } from '../game/types';
+import type { LaneId, SessionStatus } from '../game/types';
 
 export function hitTest(x: number, y: number): ControlId | null {
   const ids = Object.keys(CONTROLS) as ControlId[];
@@ -71,4 +71,28 @@ export function shouldShowRecord(heldMs: number): boolean {
 
 export function controlToLane(id: ControlId): LaneId | null {
   return isLaneControl(id) ? id : null;
+}
+
+export interface InfoToggle {
+  showInfo: boolean;
+  pause: boolean;
+  resume: boolean;
+  pausedByInfo: boolean;
+}
+
+/**
+ * Opening the info card pauses a live run. Closing it resumes only that pause.
+ * A run that was already paused stays paused. Starting a game clears the card.
+ */
+export function nextInfoState(status: SessionStatus, showInfo: boolean, pausedByInfo: boolean): InfoToggle {
+  if (!showInfo) {
+    const pause = status === 'playing';
+    return { showInfo: true, pause, resume: false, pausedByInfo: pause };
+  }
+  return {
+    showInfo: false,
+    pause: false,
+    resume: pausedByInfo && status === 'paused',
+    pausedByInfo: false,
+  };
 }

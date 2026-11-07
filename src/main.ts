@@ -21,6 +21,7 @@ import {
   isPauseKey,
   isSoundKey,
   laneFromKey,
+  nextInfoState,
   shouldShowRecord,
   shouldStartOnRelease,
 } from './input/controls';
@@ -50,6 +51,7 @@ const ui: UiState = {
   heldControl: null,
   blinkOn: true,
   showInfo: false,
+  pausedByInfo: false,
 };
 
 interface Press {
@@ -122,6 +124,8 @@ async function exitGame(): Promise<void> {
 
 function beginGame(mode: GameMode): void {
   sfx.unlock();
+  ui.showInfo = false;
+  ui.pausedByInfo = false;
   startGame(session, mode);
   requestGameFullscreen();
   loop.start();
@@ -224,6 +228,7 @@ canvas.addEventListener('pointerdown', (event) => {
   }
   if (id === 'pause') {
     togglePause(session);
+    ui.pausedByInfo = false;
     ui.heldControl = id;
     paint();
     return;
@@ -244,8 +249,11 @@ canvas.addEventListener('pointerdown', (event) => {
     return;
   }
   if (id === 'info') {
+    const next = nextInfoState(session.status, ui.showInfo, ui.pausedByInfo);
+    ui.showInfo = next.showInfo;
+    ui.pausedByInfo = next.pausedByInfo;
+    if (next.pause || next.resume) togglePause(session);
     ui.heldControl = id;
-    ui.showInfo = !ui.showInfo;
     paint();
     return;
   }
@@ -330,6 +338,7 @@ window.addEventListener('keydown', (event) => {
   if (isPauseKey(event.code)) {
     event.preventDefault();
     togglePause(session);
+    ui.pausedByInfo = false;
     paint();
     return;
   }

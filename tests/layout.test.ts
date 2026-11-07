@@ -10,7 +10,7 @@ import {
   type ControlId,
 } from '../src/game/geometry';
 import { computeLayout } from '../src/game/layout';
-import { clientToLogical, hitTest, laneFromKey, shouldShowRecord, shouldStartOnRelease } from '../src/input/controls';
+import { clientToLogical, hitTest, laneFromKey, nextInfoState, shouldShowRecord, shouldStartOnRelease } from '../src/input/controls';
 import type { Rect } from '../src/game/types';
 
 function overlaps(a: Rect, b: Rect): boolean {
@@ -89,6 +89,25 @@ describe('board layout', () => {
     expect(shouldStartOnRelease(INPUT.longPressMs, false)).toBe(false);
     expect(shouldStartOnRelease(80, true)).toBe(false);
     expect(shouldShowRecord(INPUT.longPressMs)).toBe(true);
+    expect(nextInfoState('playing', false, false)).toEqual({
+      showInfo: true,
+      pause: true,
+      resume: false,
+      pausedByInfo: true,
+    });
+    expect(nextInfoState('paused', true, true)).toEqual({
+      showInfo: false,
+      pause: false,
+      resume: true,
+      pausedByInfo: false,
+    });
+    expect(nextInfoState('paused', false, false)).toEqual({
+      showInfo: true,
+      pause: false,
+      resume: false,
+      pausedByInfo: false,
+    });
+    expect(nextInfoState('menu', false, false).pause).toBe(false);
     expect(
       clientToLogical(190, 390, { left: 10, top: 20, width: LOGICAL_W, height: LOGICAL_H }),
     ).toMatchObject({ x: 180 });
