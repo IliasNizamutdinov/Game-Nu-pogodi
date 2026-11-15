@@ -1,7 +1,7 @@
 import henUrl from '../assets/hen.png';
 import wolfLowerUrl from '../assets/wolf-lower.png';
 import wolfUpperUrl from '../assets/wolf-upper.png';
-import { ANIM, BLACK } from '../game/config';
+import { ANIM, SPECIAL } from '../game/config';
 import {
   CHICKENS,
   CONTROLS,
@@ -21,7 +21,7 @@ import {
 import { inactiveLane } from '../game/lanes';
 import { penaltySlots } from '../game/penalties';
 import type { Session } from '../game/session';
-import type { Egg, LaneId } from '../game/types';
+import type { BonusColor, Egg, LaneId } from '../game/types';
 
 export interface UiState {
   showRecord: boolean;
@@ -315,19 +315,17 @@ function drawHouse(ctx: CanvasRenderingContext2D, session: Session): void {
   ctx.fill();
 }
 
-const BONUS_FILL: Record<'red' | 'blue' | 'green' | 'gold' | 'black', string> = {
+const BONUS_FILL: Record<BonusColor, string> = {
   red: '#e23b3b',
   blue: '#2d6fe8',
   green: '#2f9d4f',
   gold: '#f2c14e',
   black: '#1a1a1a',
+  life: '#fffaf0',
 };
 
-function eggScale(bonus: 'red' | 'blue' | 'green' | 'gold' | 'black' | null): number {
-  if (bonus === 'black') return BLACK.scale;
-  if (bonus === 'red' || bonus === 'blue' || bonus === 'green') return 1.15;
-  if (bonus === 'gold') return 1.08;
-  return 1;
+function eggScale(bonus: BonusColor | null): number {
+  return bonus ? SPECIAL.scale : 1;
 }
 
 function drawEggShape(
@@ -337,16 +335,16 @@ function drawEggShape(
   rotation: number,
   scale: number,
   alpha = 1,
-  bonus: 'red' | 'blue' | 'green' | 'gold' | 'black' | null = null,
+  bonus: BonusColor | null = null,
 ): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rotation);
   ctx.scale(scale, scale);
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = bonus ? BONUS_FILL[bonus] : '#fffaf0';
-  ctx.strokeStyle = bonus === 'gold' ? '#8a5a10' : bonus ? '#111' : '#8a7048';
-  ctx.lineWidth = bonus === 'black' ? 1.8 : 1.4;
+  ctx.fillStyle = bonus && bonus !== 'life' ? BONUS_FILL[bonus] : '#fffaf0';
+  ctx.strokeStyle = bonus === 'gold' ? '#8a5a10' : bonus === 'life' ? '#8a3030' : bonus ? '#111' : '#8a7048';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.ellipse(0, 0, EGG_RADIUS * 0.9, EGG_RADIUS * 1.2, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -355,6 +353,17 @@ function drawEggShape(
   ctx.beginPath();
   ctx.ellipse(-3, -3, 2.2, 3.2, -0.4, 0, Math.PI * 2);
   ctx.fill();
+  if (bonus === 'life') {
+    ctx.strokeStyle = '#d01212';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4.6, 0);
+    ctx.lineTo(4.6, 0);
+    ctx.moveTo(0, -5.4);
+    ctx.lineTo(0, 5.4);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -627,19 +636,19 @@ function drawInfoButton(ctx: CanvasRenderingContext2D, held: boolean, open: bool
 }
 
 function drawInfoPanel(ctx: CanvasRenderingContext2D): void {
-  roundRect(ctx, 132, 56, 340, 228, 12);
+  roundRect(ctx, 118, 50, 376, 242, 12);
   ctx.fillStyle = '#178a34';
   ctx.fill();
   ctx.strokeStyle = '#0c4e1e';
   ctx.lineWidth = 3;
   ctx.stroke();
-  roundRect(ctx, 140, 64, 324, 212, 8);
-  const metal = ctx.createLinearGradient(140, 64, 140, 276);
+  roundRect(ctx, 126, 58, 360, 226, 8);
+  const metal = ctx.createLinearGradient(126, 58, 126, 284);
   metal.addColorStop(0, '#f4f6f8');
   metal.addColorStop(1, '#c5ced6');
   ctx.fillStyle = metal;
   ctx.fill();
-  roundRect(ctx, 152, 86, 300, 176, 6);
+  roundRect(ctx, 138, 78, 336, 198, 6);
   ctx.fillStyle = '#f7f4ea';
   ctx.fill();
   ctx.strokeStyle = '#9aa3aa';
@@ -648,28 +657,58 @@ function drawInfoPanel(ctx: CanvasRenderingContext2D): void {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8d1d16';
   ctx.font = 'bold 13px Verdana, sans-serif';
-  ctx.fillText('INFO', 302, 80);
-  const rules = [
-    'Plain egg — 1 point',
-    'Colored egg — 5 points',
-    'Golden egg — 10 points',
-    'Grenade — −1 life',
-    'Black egg — score halved',
+  ctx.fillText('INFO', 306, 74);
+  const rules: Array<{ label: string; icon: 'plain' | 'colored' | BonusColor | 'grenade' }> = [
+    { label: 'Plain egg — 1 point', icon: 'plain' },
+    { label: 'Colored egg — 5 points', icon: 'colored' },
+    { label: 'Golden egg — 10 points', icon: 'gold' },
+    { label: 'Life egg — +1 life', icon: 'life' },
+    { label: 'Grenade — −1 life', icon: 'grenade' },
+    { label: 'Black egg — score halved', icon: 'black' },
   ];
-  ctx.fillStyle = '#1c241c';
-  ctx.font = '12px Verdana, sans-serif';
-  rules.forEach((line, index) => ctx.fillText(line, 302, 106 + index * 16));
+  rules.forEach((rule, index) => {
+    const y = 96 + index * 22;
+    drawInfoIcon(ctx, rule.icon, 168, y - 4);
+    ctx.fillStyle = '#1c241c';
+    ctx.font = '12px Verdana, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rule.label, rule.icon === 'colored' ? 214 : 192, y - 4);
+  });
   ctx.strokeStyle = '#c5bba8';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(176, 190);
-  ctx.lineTo(428, 190);
+  ctx.moveTo(160, 224);
+  ctx.lineTo(452, 224);
   ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#1c241c';
   ctx.font = 'bold 12px Verdana, sans-serif';
-  ctx.fillText('Ilyas Nizamutdinov', 302, 208);
+  ctx.fillText('Ilyas Nizamutdinov', 306, 240);
   ctx.font = '11px Verdana, sans-serif';
-  ctx.fillText('MIT License', 302, 224);
-  ctx.fillText('Cooperation: signum2009@mail.ru', 302, 242);
+  ctx.fillText('MIT License', 306, 254);
+  ctx.fillText('Cooperation: signum2009@mail.ru', 306, 268);
+}
+
+function drawInfoIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: 'plain' | 'colored' | BonusColor | 'grenade',
+  x: number,
+  y: number,
+): void {
+  if (icon === 'grenade') {
+    drawGrenade(ctx, x, y, 0.85);
+    return;
+  }
+  if (icon === 'colored') {
+    drawEggShape(ctx, x - 16, y, 0, 0.72, 1, 'red');
+    drawEggShape(ctx, x, y, 0, 0.72, 1, 'blue');
+    drawEggShape(ctx, x + 16, y, 0, 0.72, 1, 'green');
+    return;
+  }
+  const bonus = icon === 'plain' ? null : icon;
+  drawEggShape(ctx, x, y, 0, 0.9, 1, bonus);
 }
 
 function drawSpeedSwitch(ctx: CanvasRenderingContext2D, session: Session, held: ControlId | null): void {

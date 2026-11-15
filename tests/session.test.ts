@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HARE, INPUT } from '../src/game/config';
+import { HARE, INPUT, SPECIAL } from '../src/game/config';
+import { rollEggBonus } from '../src/game/special';
 import { catchPoint } from '../src/game/geometry';
 import { inactiveLane } from '../src/game/lanes';
 import { GameLoop } from '../src/game/loop';
@@ -373,7 +374,7 @@ describe('grenades and difficulty', () => {
     expect(session.status).toBe('playing');
   });
 
-  it('ends the game at once when a grenade is caught on high speed', () => {
+  it('costs one life when a grenade is caught on high speed', () => {
     const session = playing();
     session.difficulty = 'high';
     const caught = spawnEgg(session, 'll', { force: true, kind: 'grenade' });
@@ -381,7 +382,9 @@ describe('grenades and difficulty', () => {
     setWolfLane(session, 'll');
     caught.progress = 0.999;
     tick(session, 1 / 60);
-    expect(session.status).toBe('gameover');
+    expect(caught.state).toBe('exploded');
+    expect(session.status).toBe('playing');
+    expect(session.penaltyHalves).toBe(2);
     expect(session.displayScore).toBe(0);
   });
 
@@ -420,30 +423,30 @@ describe('special eggs', () => {
     expect(session.lastCatchLabel).toBe('+5');
   });
 
-  it('turns one ordinary egg in every five to seven into a colored egg', () => {
+  it('rolls black, colored, gold, life, and white eggs by chance', () => {
+    expect(SPECIAL.black + SPECIAL.colored + SPECIAL.gold + SPECIAL.life).toBeCloseTo(0.55, 5);
+    expect(rollEggBonus(0.05, 0)).toBe('black');
+    expect(rollEggBonus(0.1, 0)).toBe('red');
+    expect(rollEggBonus(0.2, 0.5)).toBe('blue');
+    expect(rollEggBonus(0.29, 0.9)).toBe('green');
+    expect(rollEggBonus(0.3, 0)).toBe('gold');
+    expect(rollEggBonus(0.44, 0)).toBe('gold');
+    expect(rollEggBonus(0.45, 0)).toBe('life');
+    expect(rollEggBonus(0.54, 0)).toBe('life');
+    expect(rollEggBonus(0.55, 0)).toBeNull();
+
     const session = playing();
-    session.grenadeRng = () => 0.99;
-    session.eggsUntilBonus = 1;
+    const rolls = [0.5, 0.32];
+    session.grenadeRng = () => rolls.shift() ?? 0.99;
     expect(trySpawn(session)).toBe(true);
-    const spawned = session.eggs[session.eggs.length - 1];
-    expect(spawned?.kind).toBe('egg');
-    expect(spawned?.bonus === 'red' || spawned?.bonus === 'blue' || spawned?.bonus === 'green').toBe(true);
-    expect(session.eggsUntilBonus).toBeGreaterThanOrEqual(5);
-    expect(session.eggsUntilBonus).toBeLessThanOrEqual(7);
+    expect(session.eggs[session.eggs.length - 1]?.bonus).toBe('gold');
   });
 
-  it('turns every tenth plain egg into a golden egg worth ten points', () => {
+  it('awards ten points for a golden egg', () => {
     const session = playing();
-    session.grenadeRng = () => 0.99;
-    session.eggsUntilBonus = 20;
-    session.eggsUntilBlack = 20;
-    session.eggsUntilGold = 1;
-    expect(trySpawn(session)).toBe(true);
-    const spawned = session.eggs[session.eggs.length - 1];
-    expect(spawned?.bonus).toBe('gold');
-    expect(session.eggsUntilGold).toBe(10);
+    const spawned = spawnEgg(session, 'ur', { force: true, bonus: 'gold' });
     if (!spawned) throw new Error('gold missing');
-    setWolfLane(session, spawned.lane);
+    setWolfLane(session, 'ur');
     spawned.progress = 0.999;
     tick(session, 1 / 60);
     expect(session.displayScore).toBe(10);
@@ -469,15 +472,26 @@ describe('special eggs', () => {
     expect(session.lastCatchLabel).toBe('1/2');
   });
 
-  it('schedules a black egg without counting grenades or colored eggs', () => {
+  it('restores one life when the life egg is caught and ignores a full health bar', () => {
     const session = playing();
-    session.grenadeRng = () => 0.99;
-    session.eggsUntilBonus = 20;
-    session.eggsUntilGold = 20;
-    session.eggsUntilBlack = 1;
-    expect(trySpawn(session)).toBe(true);
-    expect(session.eggs[session.eggs.length - 1]?.bonus).toBe('black');
-    expect(session.eggsUntilBlack).toBe(12);
+    session.penaltyHalves = 4;
+    const life = spawnEgg(session, 'lr', { force: true, bonus: 'life' });
+    if (!life) throw new Error('life missing');
+    setWolfLane(session, 'lr');
+    life.progress = 0.999;
+    tick(session, 1 / 60);
+    expect(life.state).toBe('caught');
+    expect(session.penaltyHalves).toBe(2);
+    expect(session.displayScore).toBe(0);
+    expect(session.lastCatchLabel).toBe('+1 life');
+
+    const extra = spawnEgg(session, 'ur', { force: true, bonus: 'life' });
+    if (!extra) throw new Error('life missing');
+    session.penaltyHalves = 0;
+    setWolfLane(session, 'ur');
+    extra.progress = 0.999;
+    tick(session, 1 / 60);
+    expect(session.penaltyHalves).toBe(0);
   });
 });
 

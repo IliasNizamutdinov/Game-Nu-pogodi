@@ -71,9 +71,6 @@ export const DIFFICULTY = {
 } as const;
 
 export const BONUS = {
-  /** A colored egg appears once per this many ordinary eggs, inclusive. */
-  minInterval: 5,
-  maxInterval: 7,
   /** Multiplier on the current egg speed. Colored eggs are the fastest objects. */
   speedFactor: 1.85,
   points: 5,
@@ -81,15 +78,17 @@ export const BONUS = {
 } as const;
 
 export const GOLD = {
-  /** One golden egg per this many eggs that are not grenades or colored. */
-  interval: 10,
   points: 10,
 } as const;
 
-export const BLACK = {
-  /** One black egg per this many eggs that are not grenades or colored. */
-  interval: 12,
-  scale: 1.5,
+/** Chances apply to each egg. Grenades are rolled separately. The rest are white. */
+export const SPECIAL = {
+  black: 0.1,
+  colored: 0.2,
+  gold: 0.15,
+  life: 0.1,
+  /** Special eggs share one size, a quarter larger than a white egg. */
+  scale: 1.25,
 } as const;
 
 export const GRENADE = {

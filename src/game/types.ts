@@ -4,7 +4,7 @@ export type Difficulty = 'low' | 'medium' | 'high';
 
 export type FallingKind = 'egg' | 'grenade';
 
-export type BonusColor = 'red' | 'blue' | 'green' | 'gold' | 'black';
+export type BonusColor = 'red' | 'blue' | 'green' | 'gold' | 'black' | 'life';
 
 /** Four chutes: upper/lower and left/right. */
 export type LaneId = 'ul' | 'ur' | 'll' | 'lr';
@@ -28,7 +28,7 @@ export interface Egg {
   /** Snapshot taken when the egg is missed. Later hare frames do not rewrite it. */
   hareWasPresent: boolean;
   kind: FallingKind;
-  /** Colored, gold, or black egg. Null for plain eggs and grenades. */
+  /** Colored, gold, black, or life egg. Null for plain eggs and grenades. */
   bonus: BonusColor | null;
 }
 
@@ -38,7 +38,7 @@ export type GameEvent =
   | { type: 'gameover' }
   | { type: 'reset-penalty' }
   | { type: 'wrap' }
-  | { type: 'explode'; fatal: boolean };
+  | { type: 'explode' };
 
 export interface Rect {
   x: number;

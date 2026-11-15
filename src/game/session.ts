@@ -1,8 +1,9 @@
-import { ANIM, BLACK, BONUS, GOLD, GRENADE, INPUT, PENALTY, SCORE, SPAWN } from './config';
+import { ANIM, BONUS, GOLD, GRENADE, INPUT, PENALTY, SCORE, SPAWN } from './config';
 import { LANES, catchPoint } from './geometry';
 import { createHare, stepHare, type HareState } from './hare';
 import { activeLanes, inactiveLane } from './lanes';
 import { createRng } from './rng';
+import { isColoredRoll, rollEggBonus } from './special';
 import { spawnIntervalFor, speedFor } from './speed';
 import type { BonusColor, Difficulty, Egg, FallingKind, GameEvent, GameMode, LaneId, SessionStatus } from './types';
 
@@ -33,12 +34,6 @@ export interface Session {
   layPulse: Record<LaneId, number>;
   rng: () => number;
   grenadeRng: () => number;
-  /** Ordinary eggs remaining before the next colored egg. */
-  eggsUntilBonus: number;
-  /** Plain eggs remaining before the next golden egg. */
-  eggsUntilGold: number;
-  /** Plain eggs remaining before the next black egg. */
-  eggsUntilBlack: number;
   /** Text shown by the catch floater, such as "+5" or "1/2". */
   lastCatchLabel: string;
   events: GameEvent[];
@@ -67,22 +62,9 @@ export function createSession(highScore = 0): Session {
     layPulse: { ul: 0, ur: 0, ll: 0, lr: 0 },
     rng: createRng(0x4e5047),
     grenadeRng: createRng(0x6772656e),
-    eggsUntilBonus: 6,
-    eggsUntilGold: GOLD.interval,
-    eggsUntilBlack: BLACK.interval,
     lastCatchLabel: '+1',
     events: [],
   };
-}
-
-function nextBonusGap(rng: () => number): number {
-  const span = BONUS.maxInterval - BONUS.minInterval + 1;
-  return BONUS.minInterval + Math.floor(rng() * span);
-}
-
-function nextBonusColor(rng: () => number): BonusColor {
-  const index = Math.floor(rng() * BONUS.colors.length) % BONUS.colors.length;
-  return BONUS.colors[index] ?? 'red';
 }
 
 /**
@@ -108,9 +90,6 @@ export function startGame(session: Session, mode: GameMode): void {
   session.layPulse = { ul: 0, ur: 0, ll: 0, lr: 0 };
   session.rng = createRng(0x4e5047);
   session.grenadeRng = createRng(0x6772656e);
-  session.eggsUntilBonus = nextBonusGap(session.grenadeRng);
-  session.eggsUntilGold = GOLD.interval;
-  session.eggsUntilBlack = BLACK.interval;
   session.lastCatchLabel = '+1';
   session.events = [];
   const interval = spawnIntervalFor(speedFor(0, session.difficulty));
@@ -189,24 +168,8 @@ export function trySpawn(session: Session): boolean {
       const kind: FallingKind = session.grenadeRng() < chance ? 'grenade' : 'egg';
       let bonus: BonusColor | null = null;
       if (kind === 'egg') {
-        session.eggsUntilBonus -= 1;
-        if (session.eggsUntilBonus <= 0) {
-          bonus = nextBonusColor(session.grenadeRng);
-          session.eggsUntilBonus = nextBonusGap(session.grenadeRng);
-        } else {
-          session.eggsUntilGold -= 1;
-          session.eggsUntilBlack -= 1;
-          const goldDue = session.eggsUntilGold <= 0;
-          const blackDue = session.eggsUntilBlack <= 0;
-          if (blackDue) {
-            bonus = 'black';
-            session.eggsUntilBlack = BLACK.interval;
-            if (goldDue) session.eggsUntilGold = 1;
-          } else if (goldDue) {
-            bonus = 'gold';
-            session.eggsUntilGold = GOLD.interval;
-          }
-        }
+        const roll = session.grenadeRng();
+        bonus = rollEggBonus(roll, isColoredRoll(roll) ? session.grenadeRng() : 0);
       }
       return spawnEgg(session, lane, { kind, bonus }) !== null;
     }
@@ -272,6 +235,15 @@ function halveScore(session: Session): void {
   session.notice = { text: 'SCORE HALVED', until: session.time + ANIM.notice };
 }
 
+function restoreLife(session: Session): void {
+  const before = session.penaltyHalves;
+  session.penaltyHalves = Math.max(0, session.penaltyHalves - PENALTY.halvesPerMiss);
+  session.lastCatchLabel = '+1 life';
+  if (session.penaltyHalves < before) {
+    session.notice = { text: 'LIFE RESTORED', until: session.time + ANIM.notice };
+  }
+}
+
 function applyMiss(session: Session): boolean {
   const add = session.hare.present ? PENALTY.halvesPerMissWithHare : PENALTY.halvesPerMiss;
   session.penaltyHalves = Math.min(PENALTY.gameOverHalves, session.penaltyHalves + add);
@@ -300,12 +272,7 @@ function resolveEgg(session: Session, egg: Egg): void {
       return;
     }
     egg.state = 'exploded';
-    const fatal = session.difficulty === 'high';
-    session.events.push({ type: 'explode', fatal });
-    if (fatal) {
-      endGame(session);
-      return;
-    }
+    session.events.push({ type: 'explode' });
     session.penaltyHalves = Math.min(PENALTY.gameOverHalves, session.penaltyHalves + PENALTY.halvesPerMiss);
     session.notice = { text: 'LIFE LOST', until: session.time + ANIM.notice };
     if (session.penaltyHalves >= PENALTY.gameOverHalves) endGame(session);
@@ -316,6 +283,7 @@ function resolveEgg(session: Session, egg: Egg): void {
     egg.animTime = 0;
     egg.hareWasPresent = false;
     if (egg.bonus === 'black') halveScore(session);
+    else if (egg.bonus === 'life') restoreLife(session);
     else if (egg.bonus === 'gold') applyCatch(session, GOLD.points);
     else applyCatch(session, egg.bonus ? BONUS.points : 1);
     session.catchPulse = ANIM.catchPulse;
