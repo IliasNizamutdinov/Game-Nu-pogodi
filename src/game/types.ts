@@ -4,7 +4,7 @@ export type Difficulty = 'low' | 'medium' | 'high';
 
 export type FallingKind = 'egg' | 'grenade';
 
-export type BonusColor = 'red' | 'blue' | 'green' | 'gold' | 'black' | 'life';
+export type BonusColor = 'red' | 'blue' | 'green' | 'gold' | 'black' | 'life' | 'double';
 
 /** Four chutes: upper/lower and left/right. */
 export type LaneId = 'ul' | 'ur' | 'll' | 'lr';

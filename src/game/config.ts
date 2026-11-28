@@ -87,8 +87,14 @@ export const SPECIAL = {
   colored: 0.2,
   gold: 0.15,
   life: 0.1,
+  /** Egg that doubles points. Same chance as a life egg; the rest stay white. */
+  double: 0.1,
   /** Special eggs share one size, a quarter larger than a white egg. */
   scale: 1.25,
+} as const;
+
+export const DOUBLE = {
+  seconds: 10,
 } as const;
 
 export const GRENADE = {

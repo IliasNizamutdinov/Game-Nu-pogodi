@@ -1,4 +1,4 @@
-import { ANIM, BONUS, GOLD, GRENADE, INPUT, PENALTY, SCORE, SPAWN } from './config';
+import { ANIM, BONUS, DOUBLE, GOLD, GRENADE, INPUT, PENALTY, SCORE, SPAWN } from './config';
 import { LANES, catchPoint } from './geometry';
 import { createHare, stepHare, type HareState } from './hare';
 import { activeLanes, inactiveLane } from './lanes';
@@ -34,6 +34,8 @@ export interface Session {
   layPulse: Record<LaneId, number>;
   rng: () => number;
   grenadeRng: () => number;
+  /** Seconds left on the x2 egg. Counts down only while the run is playing. */
+  doubleSeconds: number;
   /** Text shown by the catch floater, such as "+5" or "1/2". */
   lastCatchLabel: string;
   events: GameEvent[];
@@ -62,6 +64,7 @@ export function createSession(highScore = 0): Session {
     layPulse: { ul: 0, ur: 0, ll: 0, lr: 0 },
     rng: createRng(0x4e5047),
     grenadeRng: createRng(0x6772656e),
+    doubleSeconds: 0,
     lastCatchLabel: '+1',
     events: [],
   };
@@ -90,6 +93,7 @@ export function startGame(session: Session, mode: GameMode): void {
   session.layPulse = { ul: 0, ur: 0, ll: 0, lr: 0 };
   session.rng = createRng(0x4e5047);
   session.grenadeRng = createRng(0x6772656e);
+  session.doubleSeconds = 0;
   session.lastCatchLabel = '+1';
   session.events = [];
   const interval = spawnIntervalFor(speedFor(0, session.difficulty));
@@ -169,7 +173,7 @@ export function trySpawn(session: Session): boolean {
       let bonus: BonusColor | null = null;
       if (kind === 'egg') {
         const roll = session.grenadeRng();
-        bonus = rollEggBonus(roll, isColoredRoll(roll) ? session.grenadeRng() : 0);
+        bonus = gateBonus(session, rollEggBonus(roll, isColoredRoll(roll) ? session.grenadeRng() : 0));
       }
       return spawnEgg(session, lane, { kind, bonus }) !== null;
     }
@@ -193,6 +197,19 @@ function stepWolfVisual(session: Session, dt: number): void {
   const gain = 1 - Math.exp(-ANIM.wolfLerp * dt);
   session.wolfVisual.x += (target.x - session.wolfVisual.x) * gain;
   session.wolfVisual.y += (target.y - session.wolfVisual.y) * gain;
+}
+
+function gateBonus(session: Session, bonus: BonusColor | null): BonusColor | null {
+  if (bonus === 'life' && session.penaltyHalves === 0) return null;
+  const doubled = session.doubleSeconds > 0;
+  if (bonus === 'black' && (session.displayScore < 10 || doubled)) return null;
+  return bonus;
+}
+
+function scoreForEgg(bonus: BonusColor | null, doubled: boolean): number {
+  if (bonus === 'gold') return doubled ? GOLD.points * 2 : GOLD.points;
+  if (bonus === 'red' || bonus === 'blue' || bonus === 'green') return doubled ? BONUS.points * 2 : BONUS.points;
+  return doubled ? 2 : 1;
 }
 
 function applyCatch(session: Session, points: number): void {
@@ -284,8 +301,10 @@ function resolveEgg(session: Session, egg: Egg): void {
     egg.hareWasPresent = false;
     if (egg.bonus === 'black') halveScore(session);
     else if (egg.bonus === 'life') restoreLife(session);
-    else if (egg.bonus === 'gold') applyCatch(session, GOLD.points);
-    else applyCatch(session, egg.bonus ? BONUS.points : 1);
+    else if (egg.bonus === 'double') {
+      session.doubleSeconds = DOUBLE.seconds;
+      session.lastCatchLabel = 'x2';
+    } else applyCatch(session, scoreForEgg(egg.bonus, session.doubleSeconds > 0));
     session.catchPulse = ANIM.catchPulse;
     session.events.push({ type: 'catch' });
     return;
@@ -338,6 +357,7 @@ export function tick(session: Session, dtSeconds: number): void {
     }
     stepWolfVisual(session, dt);
     session.catchPulse = Math.max(0, session.catchPulse - dt);
+    session.doubleSeconds = Math.max(0, session.doubleSeconds - dt);
     if (session.notice && session.time >= session.notice.until) session.notice = null;
 
     const interval = spawnIntervalFor(speed);

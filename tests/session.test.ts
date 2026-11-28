@@ -424,7 +424,7 @@ describe('special eggs', () => {
   });
 
   it('rolls black, colored, gold, life, and white eggs by chance', () => {
-    expect(SPECIAL.black + SPECIAL.colored + SPECIAL.gold + SPECIAL.life).toBeCloseTo(0.55, 5);
+    expect(SPECIAL.black + SPECIAL.colored + SPECIAL.gold + SPECIAL.life + SPECIAL.double).toBeCloseTo(0.65, 5);
     expect(rollEggBonus(0.05, 0)).toBe('black');
     expect(rollEggBonus(0.1, 0)).toBe('red');
     expect(rollEggBonus(0.2, 0.5)).toBe('blue');
@@ -433,7 +433,9 @@ describe('special eggs', () => {
     expect(rollEggBonus(0.44, 0)).toBe('gold');
     expect(rollEggBonus(0.45, 0)).toBe('life');
     expect(rollEggBonus(0.54, 0)).toBe('life');
-    expect(rollEggBonus(0.55, 0)).toBeNull();
+    expect(rollEggBonus(0.55, 0)).toBe('double');
+    expect(rollEggBonus(0.64, 0)).toBe('double');
+    expect(rollEggBonus(0.65, 0)).toBeNull();
 
     const session = playing();
     const rolls = [0.5, 0.32];
@@ -492,6 +494,81 @@ describe('special eggs', () => {
     extra.progress = 0.999;
     tick(session, 1 / 60);
     expect(session.penaltyHalves).toBe(0);
+  });
+
+  it('keeps life and black eggs off the board until they can matter', () => {
+    const full = playing();
+    const blocked = [0.5, 0.05];
+    full.grenadeRng = () => blocked.shift() ?? 0.99;
+    expect(trySpawn(full)).toBe(true);
+    expect(full.eggs.at(-1)?.bonus).toBeNull();
+
+    full.displayScore = 12;
+    full.penaltyHalves = 2;
+    const open = [0.5, 0.05];
+    full.grenadeRng = () => open.shift() ?? 0.99;
+    expect(trySpawn(full)).toBe(true);
+    expect(full.eggs.at(-1)?.bonus).toBe('black');
+
+    const healthy = [0.5, 0.5];
+    full.penaltyHalves = 0;
+    full.grenadeRng = () => healthy.shift() ?? 0.99;
+    expect(trySpawn(full)).toBe(true);
+    expect(full.eggs.at(-1)?.bonus).toBeNull();
+
+    full.penaltyHalves = 2;
+    const hurt = [0.5, 0.5];
+    full.grenadeRng = () => hurt.shift() ?? 0.99;
+    expect(trySpawn(full)).toBe(true);
+    expect(full.eggs.at(-1)?.bonus).toBe('life');
+  });
+
+  it('doubles plain, colored, and golden points for ten seconds and hides black eggs', () => {
+    const session = playing();
+    session.displayScore = 20;
+    session.internalCaught = 20;
+    const token = spawnEgg(session, 'ul', { force: true, bonus: 'double' });
+    if (!token) throw new Error('double missing');
+    setWolfLane(session, 'ul');
+    token.progress = 0.999;
+    tick(session, 1 / 60);
+    expect(session.doubleSeconds).toBeGreaterThan(9.9);
+    expect(session.displayScore).toBe(20);
+    expect(session.lastCatchLabel).toBe('x2');
+
+    const plain = spawnEgg(session, 'ur', { force: true });
+    if (!plain) throw new Error('plain missing');
+    setWolfLane(session, 'ur');
+    plain.progress = 0.999;
+    tick(session, 1 / 60);
+    expect(session.displayScore).toBe(22);
+
+    const colored = spawnEgg(session, 'll', { force: true, bonus: 'red' });
+    if (!colored) throw new Error('colored missing');
+    setWolfLane(session, 'll');
+    colored.progress = 0.999;
+    tick(session, 1 / 60);
+    expect(session.displayScore).toBe(32);
+
+    const gold = spawnEgg(session, 'lr', { force: true, bonus: 'gold' });
+    if (!gold) throw new Error('gold missing');
+    setWolfLane(session, 'lr');
+    gold.progress = 0.999;
+    tick(session, 1 / 60);
+    expect(session.displayScore).toBe(52);
+
+    const during = [0.5, 0.05];
+    session.grenadeRng = () => during.shift() ?? 0.99;
+    expect(trySpawn(session)).toBe(true);
+    expect(session.eggs.at(-1)?.bonus).toBeNull();
+
+    session.doubleSeconds = 0.04;
+    tick(session, 1);
+    expect(session.doubleSeconds).toBe(0);
+    togglePause(session);
+    session.doubleSeconds = 4;
+    tick(session, 1);
+    expect(session.doubleSeconds).toBe(4);
   });
 });
 

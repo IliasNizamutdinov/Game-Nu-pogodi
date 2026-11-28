@@ -119,6 +119,7 @@ export function render(ctx: CanvasRenderingContext2D, session: Session, ui: UiSt
   }
   drawCatchFloater(ctx, session);
   drawHud(ctx, session, ui);
+  drawDoubleTimer(ctx, session);
   drawControls(ctx, session, ui);
   drawOverlay(ctx, session, ui);
   if (ui.showInfo) drawInfoPanel(ctx);
@@ -322,6 +323,7 @@ const BONUS_FILL: Record<BonusColor, string> = {
   gold: '#f2c14e',
   black: '#1a1a1a',
   life: '#fffaf0',
+  double: '#6d4ad4',
 };
 
 function eggScale(bonus: BonusColor | null): number {
@@ -363,6 +365,13 @@ function drawEggShape(
     ctx.moveTo(0, -5.4);
     ctx.lineTo(0, 5.4);
     ctx.stroke();
+  }
+  if (bonus === 'double') {
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px Verdana, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('2', 0.5, 1);
   }
   ctx.restore();
 }
@@ -510,6 +519,24 @@ function drawCatchFloater(ctx: CanvasRenderingContext2D, session: Session): void
   ctx.font = 'bold 12px Verdana, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(session.lastCatchLabel, session.wolfVisual.x, session.wolfVisual.y - 48);
+  ctx.restore();
+}
+
+function drawDoubleTimer(ctx: CanvasRenderingContext2D, session: Session): void {
+  if (session.doubleSeconds <= 0 || session.status === 'menu') return;
+  const seconds = Math.max(1, Math.ceil(session.doubleSeconds));
+  const label = `x2  ${seconds}`;
+  const x = LCD.x + LCD.w - 70;
+  const y = LCD.y + 4;
+  ctx.save();
+  roundRect(ctx, x, y, 58, 18, 5);
+  ctx.fillStyle = 'rgba(12, 28, 18, 0.55)';
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 12px Verdana, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + 29, y + 9);
   ctx.restore();
 }
 
@@ -663,32 +690,33 @@ function drawInfoPanel(ctx: CanvasRenderingContext2D): void {
     { label: 'Colored egg — 5 points', icon: 'colored' },
     { label: 'Golden egg — 10 points', icon: 'gold' },
     { label: 'Life egg — +1 life', icon: 'life' },
+    { label: 'x2 egg — double for 10s', icon: 'double' },
     { label: 'Grenade — −1 life', icon: 'grenade' },
     { label: 'Black egg — score halved', icon: 'black' },
   ];
   rules.forEach((rule, index) => {
-    const y = 96 + index * 22;
-    drawInfoIcon(ctx, rule.icon, 168, y - 4);
+    const y = 90 + index * 18;
+    drawInfoIcon(ctx, rule.icon, 168, y);
     ctx.fillStyle = '#1c241c';
-    ctx.font = '12px Verdana, sans-serif';
+    ctx.font = '11px Verdana, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(rule.label, rule.icon === 'colored' ? 214 : 192, y - 4);
+    ctx.fillText(rule.label, rule.icon === 'colored' ? 210 : 188, y);
   });
   ctx.strokeStyle = '#c5bba8';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(160, 224);
-  ctx.lineTo(452, 224);
+  ctx.moveTo(160, 218);
+  ctx.lineTo(452, 218);
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#1c241c';
-  ctx.font = 'bold 12px Verdana, sans-serif';
-  ctx.fillText('Ilyas Nizamutdinov', 306, 240);
-  ctx.font = '11px Verdana, sans-serif';
-  ctx.fillText('MIT License', 306, 254);
-  ctx.fillText('Cooperation: signum2009@mail.ru', 306, 268);
+  ctx.font = 'bold 11px Verdana, sans-serif';
+  ctx.fillText('Ilyas Nizamutdinov', 306, 234);
+  ctx.font = '10px Verdana, sans-serif';
+  ctx.fillText('MIT License', 306, 248);
+  ctx.fillText('Cooperation: signum2009@mail.ru', 306, 262);
 }
 
 function drawInfoIcon(
