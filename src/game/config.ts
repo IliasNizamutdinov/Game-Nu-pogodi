@@ -81,6 +81,10 @@ export const GOLD = {
   points: 10,
 } as const;
 
+export const PEARL = {
+  points: 15,
+} as const;
+
 /** Chances apply to each egg. Grenades are rolled separately. The rest are white. */
 export const SPECIAL = {
   black: 0.1,
@@ -89,6 +93,7 @@ export const SPECIAL = {
   life: 0.1,
   /** Egg that doubles points. Same chance as a life egg; the rest stay white. */
   double: 0.1,
+  pearl: 0.05,
   /** Special eggs share one size, a quarter larger than a white egg. */
   scale: 1.25,
 } as const;

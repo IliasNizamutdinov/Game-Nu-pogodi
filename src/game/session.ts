@@ -1,4 +1,4 @@
-import { ANIM, BONUS, DOUBLE, GOLD, GRENADE, INPUT, PENALTY, SCORE, SPAWN } from './config';
+import { ANIM, BONUS, DOUBLE, GOLD, GRENADE, INPUT, PEARL, PENALTY, SCORE, SPAWN } from './config';
 import { LANES, catchPoint } from './geometry';
 import { createHare, stepHare, type HareState } from './hare';
 import { activeLanes, inactiveLane } from './lanes';
@@ -200,13 +200,16 @@ function stepWolfVisual(session: Session, dt: number): void {
 }
 
 function gateBonus(session: Session, bonus: BonusColor | null): BonusColor | null {
-  if (bonus === 'life' && session.penaltyHalves === 0) return null;
+  const livesLeft = (PENALTY.gameOverHalves - session.penaltyHalves) / PENALTY.halvesPerMiss;
+  if (bonus === 'life' && livesLeft > 1) return null;
   const doubled = session.doubleSeconds > 0;
-  if (bonus === 'black' && (session.displayScore < 10 || doubled)) return null;
+  const blackRolling = session.eggs.some((egg) => egg.bonus === 'black' && egg.state === 'moving');
+  if (bonus === 'black' && (session.displayScore < 10 || doubled || blackRolling)) return null;
   return bonus;
 }
 
 function scoreForEgg(bonus: BonusColor | null, doubled: boolean): number {
+  if (bonus === 'pearl') return doubled ? PEARL.points * 2 : PEARL.points;
   if (bonus === 'gold') return doubled ? GOLD.points * 2 : GOLD.points;
   if (bonus === 'red' || bonus === 'blue' || bonus === 'green') return doubled ? BONUS.points * 2 : BONUS.points;
   return doubled ? 2 : 1;
